@@ -1,0 +1,776 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Rotina Híbrida — Tracker</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:wght@300;400;500&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+:root {
+  --bg:#0a0a0b; --bg2:#111113; --bg3:#1a1a1d; --bg4:#222226;
+  --border:rgba(255,255,255,0.07); --border2:rgba(255,255,255,0.13);
+  --text:#e8e6e1; --muted:#6b6965; --muted2:#4a4845;
+  --accent-a:#c8f542; --accent-b:#f5a623; --accent-c:#42d4f5;
+  --accent-bt:#ff6b9d; --accent-card:#f542c8;
+  --done-bg:rgba(200,245,66,0.08); --done-border:rgba(200,245,66,0.25);
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font-family:'DM Sans',sans-serif;font-weight:300;min-height:100vh;overflow-x:hidden}
+body::before{content:'';position:fixed;inset:0;background-image:linear-gradient(rgba(255,255,255,0.025) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,0.025) 1px,transparent 1px);background-size:48px 48px;pointer-events:none;z-index:0}
+body::after{content:'';position:fixed;top:-200px;left:50%;transform:translateX(-50%);width:700px;height:400px;background:radial-gradient(ellipse,rgba(200,245,66,0.06) 0%,transparent 70%);pointer-events:none;z-index:0}
+.wrap{position:relative;z-index:1;max-width:820px;margin:0 auto;padding:0 20px 80px}
+
+/* HEADER */
+.site-header{padding:48px 0 32px;border-bottom:1px solid var(--border);margin-bottom:32px}
+.header-top{display:flex;align-items:flex-end;justify-content:space-between;flex-wrap:wrap;gap:16px}
+.logo-mark{font-family:'Bebas Neue',sans-serif;font-size:11px;letter-spacing:.2em;color:var(--muted);margin-bottom:8px}
+h1{font-family:'Bebas Neue',sans-serif;font-size:clamp(48px,10vw,80px);line-height:.9;letter-spacing:-.01em}
+h1 span{color:var(--accent-a)}
+.week-display{text-align:right}
+.week-label{font-family:'DM Mono',monospace;font-size:11px;letter-spacing:.15em;color:var(--muted);margin-bottom:4px}
+.week-num{font-family:'Bebas Neue',sans-serif;font-size:52px;line-height:1;color:var(--muted2)}
+
+/* WEEK STRIP */
+.week-strip{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-bottom:32px}
+.day-cell{background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:10px 4px;text-align:center;cursor:default;transition:border-color .2s,background .2s;position:relative}
+.day-cell.clickable{cursor:pointer}
+.day-cell.clickable:hover{border-color:var(--border2);background:var(--bg3)}
+.day-cell.today{border-color:rgba(200,245,66,0.35);background:rgba(200,245,66,0.04)}
+.day-cell .dlabel{font-size:10px;letter-spacing:.08em;color:var(--muted);margin-bottom:5px;font-family:'DM Mono',monospace}
+.day-cell.today .dlabel{color:var(--accent-a)}
+.dbadge{width:26px;height:26px;border-radius:50%;margin:0 auto 4px;display:flex;align-items:center;justify-content:center;font-family:'Bebas Neue',sans-serif;font-size:12px;letter-spacing:.04em}
+.dbadge.ta{background:rgba(200,245,66,0.15);color:var(--accent-a)}
+.dbadge.tb{background:rgba(245,166,35,0.15);color:var(--accent-b)}
+.dbadge.tc{background:rgba(66,212,245,0.15);color:var(--accent-c)}
+.dbadge.rest{background:var(--bg4);color:var(--muted2);font-size:14px}
+.dbadge.done-t{background:rgba(200,245,66,0.2);color:var(--accent-a);font-size:14px}
+.dbadge.cardio-done{background:rgba(245,166,35,0.15);color:var(--accent-b);font-size:14px}
+.day-pips{display:flex;justify-content:center;gap:3px;min-height:8px}
+.pip{width:5px;height:5px;border-radius:50%}
+.pip-bt{background:var(--accent-bt)}
+.pip-cardio{background:var(--accent-b)}
+.pip-treino{background:var(--accent-a)}
+
+/* TABS */
+.tabs{display:flex;gap:4px;margin-bottom:28px;background:var(--bg2);border:1px solid var(--border);border-radius:12px;padding:4px;overflow-x:auto}
+.tab-btn{flex:1;min-width:fit-content;padding:9px 10px;background:transparent;border:none;border-radius:9px;font-family:'DM Mono',monospace;font-size:11px;letter-spacing:.07em;color:var(--muted);cursor:pointer;transition:all .2s;display:flex;align-items:center;justify-content:center;gap:5px;white-space:nowrap}
+.tab-btn:hover{color:var(--text);background:var(--bg3)}
+.tab-btn.on{font-weight:500}
+.tab-btn.on.ta{background:var(--accent-a);color:#0a0a0b}
+.tab-btn.on.tb{background:var(--accent-b);color:#0a0a0b}
+.tab-btn.on.tc{background:var(--accent-c);color:#0a0a0b}
+.tab-btn.on.tbt{background:var(--accent-bt);color:#fff}
+.tab-btn.on.tst{background:var(--bg3);color:var(--text);border:1px solid var(--border2)}
+.tab-dot{width:5px;height:5px;border-radius:50%;background:currentColor;opacity:.6;flex-shrink:0}
+
+/* PANEL */
+.panel{display:none}
+.panel.on{display:block}
+
+/* PROGRESS */
+.progress-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.progress-label{font-family:'DM Mono',monospace;font-size:11px;letter-spacing:.12em;color:var(--muted)}
+.progress-pct{font-family:'Bebas Neue',sans-serif;font-size:28px;color:var(--text)}
+.progress-pct small{font-size:14px;color:var(--muted)}
+.progress-track{height:3px;background:var(--bg4);border-radius:2px;margin-bottom:28px;overflow:hidden}
+.progress-fill{height:100%;border-radius:2px;transition:width .6s cubic-bezier(.4,0,.2,1)}
+.fill-a{background:var(--accent-a)}
+.fill-b{background:var(--accent-b)}
+.fill-c{background:var(--accent-c)}
+
+/* SECTION TITLE */
+.section-title{font-family:'DM Mono',monospace;font-size:10px;letter-spacing:.18em;color:var(--muted);text-transform:uppercase;margin:24px 0 10px;display:flex;align-items:center;gap:10px}
+.section-title::after{content:'';flex:1;height:1px;background:var(--border)}
+
+/* EXERCISE CARD */
+.ex-card{background:var(--bg2);border:1px solid var(--border);border-radius:12px;margin-bottom:7px;overflow:hidden;transition:border-color .25s,background .25s,transform .15s;cursor:pointer;user-select:none}
+.ex-card:active{transform:scale(0.997)}
+.ex-card.done-card{background:var(--done-bg);border-color:var(--done-border)}
+.ex-card.warmup-card{opacity:.75}
+.ex-inner{display:flex;align-items:center;gap:12px;padding:13px 14px}
+.check-box{width:22px;height:22px;flex-shrink:0;border:1.5px solid var(--border2);border-radius:6px;display:flex;align-items:center;justify-content:center;transition:all .2s}
+.ex-card.done-card .check-box{background:var(--accent-a);border-color:var(--accent-a)}
+.check-box svg{display:none}
+.ex-card.done-card .check-box svg{display:block}
+.ex-content{flex:1;min-width:0}
+.ex-name{font-size:14px;font-weight:500;color:var(--text);margin-bottom:2px;transition:color .2s}
+.ex-card.done-card .ex-name{color:var(--muted);text-decoration:line-through;text-decoration-color:var(--muted2)}
+.ex-vol{font-family:'DM Mono',monospace;font-size:11px;color:var(--muted);letter-spacing:.03em}
+.ex-badge{font-family:'DM Mono',monospace;font-size:10px;letter-spacing:.07em;padding:3px 8px;border-radius:20px;flex-shrink:0}
+.badge-cal{background:rgba(200,245,66,0.1);color:var(--accent-a)}
+.badge-hal{background:rgba(245,166,35,0.1);color:var(--accent-b)}
+.badge-bar{background:rgba(66,212,245,0.1);color:var(--accent-c)}
+.badge-core{background:rgba(180,120,255,0.1);color:#b478ff}
+.badge-cond{background:rgba(255,255,255,0.05);color:var(--muted)}
+.ex-notes{display:none;padding:0 14px 12px 48px;border-top:1px solid var(--border);padding-top:10px;font-size:12px;line-height:1.6;color:var(--muted)}
+.ex-card.expanded .ex-notes{display:block}
+.ex-note-tip{margin-top:7px;padding:7px 11px;background:var(--bg3);border-radius:8px;border-left:2px solid var(--border2);font-size:11px;color:var(--muted)}
+.ex-note-tip b{color:var(--text);font-weight:500}
+
+/* STATS ROW */
+.stats-row{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:24px}
+.stat-card{background:var(--bg2);border:1px solid var(--border);border-radius:12px;padding:14px 12px;text-align:center}
+.stat-val{font-family:'Bebas Neue',sans-serif;font-size:34px;line-height:1;margin-bottom:3px}
+.stat-val.va{color:var(--accent-a)}
+.stat-val.vb{color:var(--accent-b)}
+.stat-val.vc{color:var(--accent-c)}
+.stat-label{font-family:'DM Mono',monospace;font-size:10px;letter-spacing:.1em;color:var(--muted)}
+
+/* FINISH BUTTON */
+.finish-wrap{margin-top:24px}
+.finish-btn{width:100%;padding:15px;background:transparent;border:1px solid var(--border2);border-radius:12px;font-family:'Bebas Neue',sans-serif;font-size:20px;letter-spacing:.12em;color:var(--muted);cursor:pointer;transition:all .25s}
+.finish-btn:hover{border-color:var(--accent-a);color:var(--accent-a)}
+.finish-btn.all-done{background:var(--accent-a);border-color:var(--accent-a);color:#0a0a0b}
+
+/* CARDIO PANEL */
+.cardio-block{background:var(--bg2);border:1px solid var(--border);border-radius:14px;padding:20px;margin-bottom:12px}
+.cardio-title{font-family:'Bebas Neue',sans-serif;font-size:22px;letter-spacing:.08em;color:var(--text);margin-bottom:4px}
+.cardio-sub{font-size:13px;color:var(--muted);margin-bottom:18px;line-height:1.5}
+.cardio-opts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:16px}
+.cardio-opt{background:var(--bg3);border:1px solid var(--border);border-radius:10px;padding:14px 10px;text-align:center;cursor:pointer;transition:all .2s;user-select:none}
+.cardio-opt:hover{border-color:var(--border2);background:var(--bg4)}
+.cardio-opt.selected{border-color:var(--accent-b);background:rgba(245,166,35,0.1)}
+.cardio-opt.selected .co-icon{color:var(--accent-b)}
+.cardio-opt.selected .co-label{color:var(--accent-b)}
+.co-icon{font-size:28px;margin-bottom:6px;display:block}
+.co-label{font-family:'Bebas Neue',sans-serif;font-size:15px;letter-spacing:.08em;color:var(--muted);display:block}
+.co-sub{font-size:11px;color:var(--muted2);font-family:'DM Mono',monospace;margin-top:2px;display:block}
+.cardio-confirm-btn{width:100%;padding:13px;background:transparent;border:1px solid var(--border2);border-radius:10px;font-family:'Bebas Neue',sans-serif;font-size:18px;letter-spacing:.1em;color:var(--muted);cursor:pointer;transition:all .2s}
+.cardio-confirm-btn:hover{border-color:var(--accent-b);color:var(--accent-b)}
+.cardio-confirm-btn.ready{background:var(--accent-b);border-color:var(--accent-b);color:#0a0a0b}
+.cardio-done-display{background:rgba(245,166,35,0.08);border:1px solid rgba(245,166,35,0.2);border-radius:10px;padding:14px 16px;display:flex;align-items:center;gap:12px;margin-top:10px}
+.cdd-icon{font-size:24px}
+.cdd-text{font-size:13px;color:var(--muted);line-height:1.5}
+.cdd-text b{color:var(--accent-b);font-weight:500}
+.cardio-reset{margin-left:auto;font-family:'DM Mono',monospace;font-size:11px;color:var(--muted2);background:none;border:none;cursor:pointer;padding:4px 8px;border-radius:6px;transition:color .2s}
+.cardio-reset:hover{color:var(--muted)}
+
+/* BEACH TENNIS */
+.bt-block{background:var(--bg2);border:1px solid var(--border);border-radius:14px;padding:20px;margin-bottom:12px}
+.bt-row{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.bt-left{}
+.bt-title{font-family:'Bebas Neue',sans-serif;font-size:22px;letter-spacing:.08em;color:var(--text);margin-bottom:3px}
+.bt-sub{font-size:13px;color:var(--muted)}
+.bt-toggle{background:var(--bg3);border:1px solid var(--border);border-radius:10px;padding:12px 20px;font-family:'Bebas Neue',sans-serif;font-size:16px;letter-spacing:.08em;color:var(--muted);cursor:pointer;transition:all .2s;white-space:nowrap}
+.bt-toggle:hover{border-color:var(--accent-bt);color:var(--accent-bt)}
+.bt-toggle.active{background:rgba(255,107,157,0.15);border-color:var(--accent-bt);color:var(--accent-bt)}
+
+/* QUOTE BLOCK */
+.quote-block{border-left:2px solid var(--border2);padding-left:16px;margin-bottom:20px}
+.quote-text{font-size:14px;line-height:1.7;color:var(--muted);font-style:italic}
+.quote-author{font-family:'DM Mono',monospace;font-size:11px;color:var(--muted2);margin-top:5px;letter-spacing:.07em}
+
+/* TOAST */
+.toast{position:fixed;bottom:32px;left:50%;transform:translateX(-50%) translateY(80px);background:var(--accent-a);color:#0a0a0b;font-family:'Bebas Neue',sans-serif;font-size:17px;letter-spacing:.1em;padding:12px 26px;border-radius:40px;opacity:0;transition:all .4s cubic-bezier(.34,1.56,.64,1);pointer-events:none;z-index:100;white-space:nowrap}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+/* OVERLAY */
+.overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.88);z-index:200;align-items:center;justify-content:center;flex-direction:column;text-align:center;padding:40px}
+.overlay.show{display:flex}
+.overlay-icon{font-size:60px;margin-bottom:20px;animation:pop .4s cubic-bezier(.34,1.56,.64,1)}
+@keyframes pop{from{transform:scale(0);opacity:0}to{transform:scale(1);opacity:1}}
+.overlay h2{font-family:'Bebas Neue',sans-serif;font-size:clamp(38px,10vw,68px);line-height:.95;margin-bottom:14px;color:var(--accent-a)}
+.overlay p{font-size:14px;color:var(--muted);max-width:320px;line-height:1.6;margin-bottom:28px}
+.overlay-close{background:var(--accent-a);color:#0a0a0b;border:none;border-radius:40px;font-family:'Bebas Neue',sans-serif;font-size:17px;letter-spacing:.1em;padding:13px 38px;cursor:pointer}
+.overlay-close:hover{opacity:.85}
+
+/* STATS PANEL */
+.stats-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:24px}
+.big-stat{background:var(--bg2);border:1px solid var(--border);border-radius:14px;padding:20px 16px;text-align:center}
+.big-stat-val{font-family:'Bebas Neue',sans-serif;font-size:52px;line-height:1;margin-bottom:4px}
+.big-stat-label{font-family:'DM Mono',monospace;font-size:10px;letter-spacing:.12em;color:var(--muted)}
+.chart-card{background:var(--bg2);border:1px solid var(--border);border-radius:14px;padding:20px;margin-bottom:12px}
+.chart-title{font-family:'DM Mono',monospace;font-size:10px;letter-spacing:.16em;color:var(--muted);text-transform:uppercase;margin-bottom:16px}
+.chart-wrap{position:relative;height:180px}
+.streak-row{display:flex;gap:4px;flex-wrap:wrap;margin-top:8px}
+.streak-day{width:28px;height:28px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:9px;font-family:'DM Mono',monospace;color:var(--muted2)}
+.streak-day.s0{background:var(--bg3)}
+.streak-day.s1{background:rgba(200,245,66,0.12);color:var(--accent-a)}
+.streak-day.s2{background:rgba(200,245,66,0.25);color:var(--accent-a)}
+.streak-day.s3{background:rgba(200,245,66,0.4);color:var(--bg)}
+.activity-legend{display:flex;gap:16px;flex-wrap:wrap;margin-top:10px}
+.al-item{display:flex;align-items:center;gap:6px;font-family:'DM Mono',monospace;font-size:10px;color:var(--muted);letter-spacing:.06em}
+.al-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+.reset-data-btn{margin-top:24px;width:100%;padding:12px;background:transparent;border:1px solid rgba(255,80,80,0.2);border-radius:10px;font-family:'DM Mono',monospace;font-size:11px;letter-spacing:.1em;color:rgba(255,80,80,0.4);cursor:pointer;transition:all .2s}
+.reset-data-btn:hover{border-color:rgba(255,80,80,0.5);color:rgba(255,80,80,0.7)}
+
+@media(max-width:540px){
+  .stats-grid{grid-template-columns:1fr}
+  .cardio-opts{grid-template-columns:repeat(3,1fr)}
+  h1{font-size:48px}
+  .tabs{gap:3px}
+  .tab-btn{font-size:10px;padding:8px 7px}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<!-- HEADER -->
+<header class="site-header">
+  <div class="header-top">
+    <div>
+      <div class="logo-mark">ROTINA HÍBRIDA · 12 SEMANAS</div>
+      <h1>TREINO<br><span>TRACKER</span></h1>
+    </div>
+    <div class="week-display">
+      <div class="week-label">SEMANA</div>
+      <div class="week-num" id="week-num">01</div>
+    </div>
+  </div>
+</header>
+
+<!-- WEEK STRIP -->
+<div class="week-strip" id="week-strip"></div>
+
+<!-- TABS -->
+<div class="tabs">
+  <button class="tab-btn ta on" onclick="switchTab('a',this)"><span class="tab-dot"></span>TREINO A</button>
+  <button class="tab-btn tb" onclick="switchTab('b',this)"><span class="tab-dot"></span>TREINO B</button>
+  <button class="tab-btn tc" onclick="switchTab('c',this)"><span class="tab-dot"></span>TREINO C</button>
+  <button class="tab-btn tbt" onclick="switchTab('cardio',this)"><span class="tab-dot"></span>CARDIO</button>
+  <button class="tab-btn tst" onclick="switchTab('stats',this)"><span class="tab-dot"></span>STATS</button>
+</div>
+
+<!-- PANEL A -->
+<div class="panel on" id="panel-a">
+  <div class="quote-block"><div class="quote-text">"Você não precisa de uma academia. Você precisa de intenção."</div><div class="quote-author">— Al Kavadlo</div></div>
+  <div class="progress-header"><div class="progress-label">PROGRESSO · TREINO A</div><div class="progress-pct"><span id="pct-a">0</span><small>%</small></div></div>
+  <div class="progress-track"><div class="progress-fill fill-a" id="fill-a" style="width:0%"></div></div>
+  <div class="section-title">Aquecimento</div><div id="list-a-warm"></div>
+  <div class="section-title">Peito</div><div id="list-a-chest"></div>
+  <div class="section-title">Ombros</div><div id="list-a-shoulder"></div>
+  <div class="section-title">Tríceps + Core</div><div id="list-a-tri"></div>
+  <div class="section-title">Volta à calma</div><div id="list-a-cool"></div>
+  <div id="bt-block-a"></div>
+  <div class="stats-row">
+    <div class="stat-card"><div class="stat-val va" id="stat-a-done">0</div><div class="stat-label">FEITOS</div></div>
+    <div class="stat-card"><div class="stat-val va" id="stat-a-total">0</div><div class="stat-label">TOTAL</div></div>
+    <div class="stat-card"><div class="stat-val va">~50</div><div class="stat-label">MIN</div></div>
+  </div>
+  <div class="finish-wrap"><button class="finish-btn" id="finish-a" onclick="finishTreino('a')">CONCLUIR TREINO A →</button></div>
+</div>
+
+<!-- PANEL B -->
+<div class="panel" id="panel-b">
+  <div class="quote-block"><div class="quote-text">"A barra fixa é o exercício mais honesto que existe. O peso corporal não mente."</div><div class="quote-author">— Al Kavadlo</div></div>
+  <div class="progress-header"><div class="progress-label">PROGRESSO · TREINO B</div><div class="progress-pct"><span id="pct-b">0</span><small>%</small></div></div>
+  <div class="progress-track"><div class="progress-fill fill-b" id="fill-b" style="width:0%"></div></div>
+  <div class="section-title">Aquecimento</div><div id="list-b-warm"></div>
+  <div class="section-title">Puxar</div><div id="list-b-pull"></div>
+  <div class="section-title">Pernas</div><div id="list-b-legs"></div>
+  <div class="section-title">Volta à calma</div><div id="list-b-cool"></div>
+  <div id="bt-block-b"></div>
+  <div class="stats-row">
+    <div class="stat-card"><div class="stat-val vb" id="stat-b-done">0</div><div class="stat-label">FEITOS</div></div>
+    <div class="stat-card"><div class="stat-val vb" id="stat-b-total">0</div><div class="stat-label">TOTAL</div></div>
+    <div class="stat-card"><div class="stat-val vb">~55</div><div class="stat-label">MIN</div></div>
+  </div>
+  <div class="finish-wrap"><button class="finish-btn" id="finish-b" onclick="finishTreino('b')">CONCLUIR TREINO B →</button></div>
+</div>
+
+<!-- PANEL C -->
+<div class="panel" id="panel-c">
+  <div class="quote-block"><div class="quote-text">"Consistência é o único atalho. Cada repetição é um tijolo."</div><div class="quote-author">— Paul Wade, Convict Conditioning</div></div>
+  <div class="progress-header"><div class="progress-label">PROGRESSO · TREINO C</div><div class="progress-pct"><span id="pct-c">0</span><small>%</small></div></div>
+  <div class="progress-track"><div class="progress-fill fill-c" id="fill-c" style="width:0%"></div></div>
+  <div class="section-title">Aquecimento</div><div id="list-c-warm"></div>
+  <div class="section-title">Circuito 1 · 3 voltas</div><div id="list-c-circ1"></div>
+  <div class="section-title">Circuito 2 · 3 voltas</div><div id="list-c-circ2"></div>
+  <div class="section-title">Finalizador</div><div id="list-c-final"></div>
+  <div class="section-title">Volta à calma</div><div id="list-c-cool"></div>
+  <div id="bt-block-c"></div>
+  <div class="stats-row">
+    <div class="stat-card"><div class="stat-val vc" id="stat-c-done">0</div><div class="stat-label">FEITOS</div></div>
+    <div class="stat-card"><div class="stat-val vc" id="stat-c-total">0</div><div class="stat-label">TOTAL</div></div>
+    <div class="stat-card"><div class="stat-val vc">~45</div><div class="stat-label">MIN</div></div>
+  </div>
+  <div class="finish-wrap"><button class="finish-btn" id="finish-c" onclick="finishTreino('c')">CONCLUIR TREINO C →</button></div>
+</div>
+
+<!-- PANEL CARDIO (dias de descanso) -->
+<div class="panel" id="panel-cardio">
+  <div class="quote-block"><div class="quote-text">"O cardio não é o inimigo. O sedentarismo é."</div><div class="quote-author">— Pedro Mazzon, Calistenia Brasil</div></div>
+  <div id="cardio-main-block"></div>
+  <div id="bt-block-cardio"></div>
+</div>
+
+<!-- PANEL STATS -->
+<div class="panel" id="panel-stats">
+  <div class="section-title" style="margin-top:0">Resumo geral</div>
+  <div class="stats-grid">
+    <div class="big-stat"><div class="big-stat-val" id="gs-treinos" style="color:var(--accent-a)">0</div><div class="big-stat-label">TREINOS FEITOS</div></div>
+    <div class="big-stat"><div class="big-stat-val" id="gs-cardios" style="color:var(--accent-b)">0</div><div class="big-stat-label">CARDIOS FEITOS</div></div>
+    <div class="big-stat"><div class="big-stat-val" id="gs-bt" style="color:var(--accent-bt)">0</div><div class="big-stat-label">BEACH TENNIS</div></div>
+    <div class="big-stat"><div class="big-stat-val" id="gs-streak" style="color:var(--accent-c)">0</div><div class="big-stat-label">DIAS CONSECUTIVOS</div></div>
+  </div>
+
+  <div class="chart-card">
+    <div class="chart-title">Atividade · últimas 4 semanas</div>
+    <div class="chart-wrap"><canvas id="chart-activity"></canvas></div>
+    <div class="activity-legend" style="margin-top:14px">
+      <div class="al-item"><div class="al-dot" style="background:var(--accent-a)"></div>TREINO</div>
+      <div class="al-item"><div class="al-dot" style="background:var(--accent-b)"></div>CARDIO</div>
+      <div class="al-item"><div class="al-dot" style="background:var(--accent-bt)"></div>BEACH TENNIS</div>
+    </div>
+  </div>
+
+  <div class="chart-card">
+    <div class="chart-title">Treinos por tipo · total</div>
+    <div class="chart-wrap" style="height:160px"><canvas id="chart-types"></canvas></div>
+  </div>
+
+  <div class="chart-card">
+    <div class="chart-title">Cardio por modalidade</div>
+    <div class="chart-wrap" style="height:160px"><canvas id="chart-cardio"></canvas></div>
+  </div>
+
+  <div class="chart-card">
+    <div class="chart-title">Heatmap · últimas 8 semanas</div>
+    <div class="streak-row" id="heatmap"></div>
+    <div class="activity-legend" style="margin-top:12px">
+      <div class="al-item"><div class="al-dot" style="background:var(--bg3)"></div>SEM ATIVIDADE</div>
+      <div class="al-item"><div class="al-dot" style="background:rgba(200,245,66,0.15)"></div>1 ATIVIDADE</div>
+      <div class="al-item"><div class="al-dot" style="background:rgba(200,245,66,0.3)"></div>2 ATIVIDADES</div>
+      <div class="al-item"><div class="al-dot" style="background:rgba(200,245,66,0.55)"></div>3+ ATIVIDADES</div>
+    </div>
+  </div>
+
+  <button class="reset-data-btn" onclick="resetAll()">LIMPAR TODOS OS DADOS</button>
+</div>
+
+</div><!-- /wrap -->
+
+<!-- TOAST -->
+<div class="toast" id="toast"></div>
+
+<!-- OVERLAY -->
+<div class="overlay" id="overlay">
+  <div class="overlay-icon">🏋️</div>
+  <h2 id="overlay-title">TREINO<br>CONCLUÍDO</h2>
+  <p id="overlay-msg">Mais um tijolo na parede.</p>
+  <button class="overlay-close" onclick="closeOverlay()">CONTINUAR →</button>
+</div>
+
+<script>
+// ─── DATA DEFINITIONS ───────────────────────────────────────────────
+const DATA = {
+  a:{
+    warm:[
+      {name:'Mobilidade de ombros',vol:'2 min · círculos + rotação interna/externa',badge:'cond',note:'Faça movimentos lentos e amplos. Não force a amplitude.'},
+      {name:'Flexão inclinada (aquecimento)',vol:'2 × 8 reps · ritmo lento',badge:'cond',note:'Não é para cansar. É para ativar os padrões motores.'}
+    ],
+    chest:[
+      {name:'Flexão clássica ou inclinada',vol:'3 séries · máx reps · 60s descanso',badge:'cal',note:'Pare 1–2 reps antes da falha. Qualidade > quantidade.',tip:'Critério: 3 × 12 reps → migre para pés elevados no banco.'},
+      {name:'Supino com halteres no banco',vol:'3 séries · 10–12 reps · 75s descanso',badge:'hal',note:'Cotovelos a ~45° do tronco. Controle a descida em 2 seg.',tip:'Carga inicial: 6–8 kg/lado.'}
+    ],
+    shoulder:[
+      {name:'Pike push-up',vol:'3 séries · 8–10 reps · 60s descanso',badge:'cal',note:'Quadril elevado em V invertido. Cabeça desce entre as mãos.',tip:'Se difícil: mãos no banco para reduzir ângulo.'},
+      {name:'Elevação lateral com halteres',vol:'3 séries · 12–15 reps · 60s descanso',badge:'hal',note:'Até a altura dos ombros. Desça devagar, 2–3 seg.',tip:'Carga: 4–6 kg. Bem leve mesmo.'}
+    ],
+    tri:[
+      {name:'Tríceps dip no banco',vol:'3 séries · 10–12 reps · 60s descanso',badge:'cal',note:'Cotovelos paralelos. Não abra para os lados. Desça até 90°.',tip:'Pés mais distantes = mais difícil.'},
+      {name:'Prancha com elevação de braço alternado',vol:'3 séries · 8 reps/lado · 60s descanso',badge:'core',note:'Quadril absolutamente estável. Não gire o tronco.',tip:'Se oscilar: volte para a prancha isométrica.'}
+    ],
+    cool:[
+      {name:'Alongamento de peito, ombros e tríceps',vol:'20–30s cada posição',badge:'cond',note:'Não pule. É ela que previne a lesão na próxima sessão.'}
+    ]
+  },
+  b:{
+    warm:[
+      {name:'Mobilidade de quadril e tornozelos',vol:'2 min · círculos e rotações',badge:'cond',note:'Ative o que vai trabalhar.'},
+      {name:'Agachamento livre lento (aquecimento)',vol:'2 × 10 reps · desça em 3 seg',badge:'cond',note:'Apenas o peso do corpo. Sinta o padrão motor antes da carga.'}
+    ],
+    pull:[
+      {name:'Barra fixa assistida ou negativa',vol:'3 séries · 5–8 reps · 2 min descanso',badge:'bar',note:'Negativa: sobe com banco, desce sozinho em 5–8 seg.',tip:'Wade: "A barra fixa é o rei dos exercícios de puxar."'},
+      {name:'Remada curvada com halteres',vol:'3 séries · 10–12 reps · 90s descanso',badge:'hal',note:'Tronco a 45°. Puxe em direção ao quadril. Cotovelos colados.',tip:'Carga inicial: 8–12 kg/lado.'},
+      {name:'Rosca direta com halteres',vol:'2 séries · 12 reps · 60s descanso',badge:'hal',note:'Cotovelos fixos. Gire o punho ao subir. Desça devagar.',tip:'Carga: 8–10 kg. Volume baixo — bíceps já foi recrutado.'}
+    ],
+    legs:[
+      {name:'Agachamento goblet com halter',vol:'4 séries · 12 reps · 90s descanso',badge:'hal',note:'Halter vertical no peito. Cotovelos empurram joelhos no fundo.',tip:'Carga inicial: 10–14 kg.'},
+      {name:'Avanço com halteres (walking lunge)',vol:'3 séries · 10 reps/perna · 90s descanso',badge:'hal',note:'Passo largo. Joelho de trás quase toca o chão. Tronco ereto.',tip:'Carga inicial: 6–8 kg/lado.'},
+      {name:'Ponte de glúteos com halter no quadril',vol:'3 séries · 15 reps + 3s isométrico · 60s descanso',badge:'hal',note:'Segure o halter sobre o quadril. Aperte os glúteos no topo.',tip:'Carga inicial: 10–16 kg.'}
+    ],
+    cool:[
+      {name:'Alongamento de quadríceps, posterior e dorsal',vol:'20–30s cada posição',badge:'cond',note:'Posição de pombo para quadril. Cachorro para baixo para dorsal.'}
+    ]
+  },
+  c:{
+    warm:[
+      {name:'Jumping jacks + rotação de tronco dinâmica',vol:'3 min contínuo',badge:'cond',note:'Eleve a frequência cardíaca gradualmente.'}
+    ],
+    circ1:[
+      {name:'Flexão (máx reps controladas)',vol:'Pare 2 reps antes da falha',badge:'cal',note:'8 perfeitas > 15 tortas.'},
+      {name:'Agachamento com salto (ou rápido)',vol:'12 reps',badge:'cond',note:'Aterrisse suave, absorva o impacto.',tip:'Sem salto: agachamento rápido tem mesma eficiência cardiovascular.'},
+      {name:'Swing com halter',vol:'15 reps',badge:'hal',note:'Quadril para trás, não agachar. Projete com explosão do quadril.',tip:'Carga: 8–12 kg.'}
+    ],
+    circ2:[
+      {name:'Remada unilateral no banco',vol:'10 reps/lado',badge:'hal',note:'Joelho e mão oposta no banco. Costas paralelas ao chão.',tip:'Carga: 10–14 kg.'},
+      {name:'Avanço reverso com joelho elevado',vol:'8 reps/perna',badge:'cal',note:'Passo para trás, desce, volta e levanta o joelho antes do próximo.'},
+      {name:'Mountain climber',vol:'20 reps alternados (10/lado)',badge:'core',note:'Prancha estável, joelhos ao peito com velocidade.'}
+    ],
+    final:[
+      {name:'Burpee com halter (deadlift burpee)',vol:'6–8 reps · máximo esforço',badge:'cond',note:'Agache, prancha, deadlift, em pé.',tip:'Só após dominar os circuitos. Semanas 5+ apenas.'}
+    ],
+    cool:[
+      {name:'Respiração diafragmática + corpo todo',vol:'5 min · posições mantidas',badge:'cond',note:'Inspire 4s, segure 2, expire 6. Recupere o sistema nervoso.'}
+    ]
+  }
+};
+
+const BADGE_MAP={cal:['badge-cal','CALISTENIA'],hal:['badge-hal','HALTERES'],bar:['badge-bar','BARRA'],core:['badge-core','CORE'],cond:['badge-cond','CARDIO']};
+const MSGS=['Boa rep! Continue.','Isso! Não pare agora.','Feito!','Mais um. Segura.','Foco.','Você escolheu estar aqui.','Cada rep conta.','Tá saindo!'];
+const CARDIO_OPTS=[{id:'escada',icon:'🪜',label:'ESCADA',sub:'Step climber'},
+  {id:'eliptico',icon:'⚡',label:'ELÍPTICO',sub:'Cross trainer'},
+  {id:'esteira',icon:'🏃',label:'ESTEIRA',sub:'Treadmill'}];
+const SCHEDULE={1:'a',3:'b',5:'c'}; // Mon=A, Wed=B, Fri=C
+
+// ─── STATE ──────────────────────────────────────────────────────────
+let state=JSON.parse(localStorage.getItem('ht_state')||'{}');
+// state structure per dateKey (toDateString):
+// state[date].treino = 'a'|'b'|'c' (completed)
+// state[date].ex = {key:true} (exercise checks)
+// state[date].cardio = 'escada'|'eliptico'|'esteira'
+// state[date].bt = true (beach tennis)
+
+function todayKey(){return new Date().toDateString()}
+function getDay(dateStr){return state[dateStr]||{}}
+function setDay(dateStr,obj){state[dateStr]=obj;localStorage.setItem('ht_state',JSON.stringify(state))}
+
+function markEx(dateStr,key,val){
+  const d=getDay(dateStr);
+  if(!d.ex)d.ex={};
+  if(val)d.ex[key]=true;else delete d.ex[key];
+  setDay(dateStr,d);
+}
+function isExDone(dateStr,key){return !!(getDay(dateStr).ex||{})[key]}
+function markCardio(dateStr,type){const d=getDay(dateStr);d.cardio=type;setDay(dateStr,d)}
+function getCardio(dateStr){return getDay(dateStr).cardio||null}
+function toggleBT(dateStr){const d=getDay(dateStr);d.bt=!d.bt;setDay(dateStr,d);return d.bt}
+function isBT(dateStr){return !!(getDay(dateStr).bt)}
+function markTreino(dateStr,treino){const d=getDay(dateStr);d.treino=treino;setDay(dateStr,d)}
+function getTreino(dateStr){return getDay(dateStr).treino||null}
+
+// ─── BUILD EXERCISE CARD ────────────────────────────────────────────
+function buildExercise(treino,section,idx,item,dateStr){
+  const key=`${treino}_${section}_${idx}`;
+  const done=isExDone(dateStr,key);
+  const [badgeClass,badgeLabel]=BADGE_MAP[item.badge];
+  const isWarm=section.includes('warm')||section.includes('cool');
+  const card=document.createElement('div');
+  card.className=`ex-card${done?' done-card':''}${isWarm?' warmup-card':''}`;
+  let notesHtml='';
+  if(item.note||item.tip){
+    notesHtml=`<div class="ex-notes">${item.note?`<div>${item.note}</div>`:''}${item.tip?`<div class="ex-note-tip"><b>Dica →</b> ${item.tip}</div>`:''}</div>`;
+  }
+  card.innerHTML=`<div class="ex-inner"><div class="check-box"><svg width="12" height="9" viewBox="0 0 12 9" fill="none"><path d="M1 4L4.5 7.5L11 1" stroke="#0a0a0b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="ex-content"><div class="ex-name">${item.name}</div><div class="ex-vol">${item.vol}</div></div><span class="ex-badge ${badgeClass}">${badgeLabel}</span></div>${notesHtml}`;
+  card.addEventListener('click',e=>{
+    if(e.target.closest('.ex-notes'))return;
+    const wasDone=card.classList.contains('done-card');
+    const wasExp=card.classList.contains('expanded');
+    if(!wasDone&&!wasExp){card.classList.add('expanded');return;}
+    if(wasExp&&!wasDone){
+      card.classList.remove('expanded');card.classList.add('done-card');
+      markEx(dateStr,key,true);
+      showToast(MSGS[Math.floor(Math.random()*MSGS.length)]);
+      updateProgress(treino,dateStr);return;
+    }
+    if(wasDone){card.classList.remove('done-card','expanded');markEx(dateStr,key,false);updateProgress(treino,dateStr);}
+  });
+  return card;
+}
+
+function buildList(treino,section,containerId,dateStr){
+  const items=DATA[treino][section];if(!items)return;
+  const c=document.getElementById(containerId);if(!c)return;
+  items.forEach((item,idx)=>c.appendChild(buildExercise(treino,section,idx,item,dateStr)));
+}
+
+// ─── PROGRESS ───────────────────────────────────────────────────────
+function countTreino(treino,dateStr){
+  let total=0,done=0;
+  Object.keys(DATA[treino]).forEach(sec=>{
+    DATA[treino][sec].forEach((_,idx)=>{
+      total++;
+      if(isExDone(dateStr,`${treino}_${sec}_${idx}`))done++;
+    });
+  });
+  return{total,done};
+}
+function updateProgress(treino,dateStr){
+  const{total,done}=countTreino(treino,dateStr);
+  const pct=total?Math.round(done/total*100):0;
+  document.getElementById(`pct-${treino}`).textContent=pct;
+  document.getElementById(`fill-${treino}`).style.width=pct+'%';
+  document.getElementById(`stat-${treino}-done`).textContent=done;
+  document.getElementById(`stat-${treino}-total`).textContent=total;
+  const btn=document.getElementById(`finish-${treino}`);
+  if(done===total){btn.classList.add('all-done');btn.textContent='✓ TREINO COMPLETO — REGISTRAR';}
+  else{btn.classList.remove('all-done');btn.textContent=`CONCLUIR TREINO ${treino.toUpperCase()} →`;}
+}
+
+// ─── BEACH TENNIS BLOCK ─────────────────────────────────────────────
+function buildBTBlock(containerId,dateStr){
+  const el=document.getElementById(containerId);if(!el)return;
+  const active=isBT(dateStr);
+  el.innerHTML=`<div class="section-title" style="margin-top:24px">Beach tennis hoje</div>
+  <div class="bt-block"><div class="bt-row"><div class="bt-left"><div class="bt-title">🎾 BEACH TENNIS</div><div class="bt-sub">Marque se jogou hoje</div></div>
+  <button class="bt-toggle${active?' active':''}" id="bt-btn-${containerId}" onclick="handleBT('${containerId}','${dateStr}')">${active?'✓ JOGOU HOJE':'MARCAR'}</button></div></div>`;
+}
+function handleBT(containerId,dateStr){
+  const active=toggleBT(dateStr);
+  const btn=document.getElementById(`bt-btn-${containerId}`);
+  btn.classList.toggle('active',active);
+  btn.textContent=active?'✓ JOGOU HOJE':'MARCAR';
+  buildWeekStrip();
+  showToast(active?'🎾 Beach tennis registrado!':'Beach tennis desmarcado');
+}
+
+// ─── CARDIO PANEL ───────────────────────────────────────────────────
+function buildCardioPanel(dateStr){
+  const el=document.getElementById('cardio-main-block');if(!el)return;
+  const done=getCardio(dateStr);
+  const todayDow=new Date().getDay();
+  const isRestDay=!SCHEDULE[todayDow];
+
+  let html=`<div class="section-title" style="margin-top:0">Cardio · 45 minutos</div>`;
+
+  if(!isRestDay){
+    html+=`<div class="cardio-block"><div class="cardio-title">⚡ DIA DE TREINO</div><div class="cardio-sub">Hoje é dia de musculação. O cardio é opcional — se quiser complementar, escolha abaixo.</div>`;
+  } else {
+    html+=`<div class="cardio-block"><div class="cardio-title">🔥 DIA DE CARDIO</div><div class="cardio-sub">Hoje é dia de descanso ativo. 45 minutos de cardio mantêm o metabolismo acelerado entre os treinos.</div>`;
+  }
+
+  if(done){
+    const opt=CARDIO_OPTS.find(o=>o.id===done);
+    html+=`<div class="cardio-done-display"><span class="cdd-icon">${opt?opt.icon:'✓'}</span><div class="cdd-text">Cardio concluído: <b>${opt?opt.label:done}</b><br>45 minutos registrados para hoje.</div><button class="cardio-reset" onclick="resetCardio('${dateStr}')">✕</button></div>`;
+  } else {
+    html+=`<div class="cardio-opts">`;
+    CARDIO_OPTS.forEach(o=>{
+      html+=`<div class="cardio-opt" id="copt-${o.id}" onclick="selectCardio('${o.id}','${dateStr}')"><span class="co-icon">${o.icon}</span><span class="co-label">${o.label}</span><span class="co-sub">${o.sub}</span></div>`;
+    });
+    html+=`</div><button class="cardio-confirm-btn" id="cardio-confirm" onclick="confirmCardio('${dateStr}')">CONFIRMAR CARDIO →</button>`;
+  }
+  html+=`</div>`;
+  el.innerHTML=html;
+  buildBTBlock('bt-block-cardio',dateStr);
+}
+
+let selectedCardio=null;
+function selectCardio(id,dateStr){
+  selectedCardio=id;
+  document.querySelectorAll('.cardio-opt').forEach(el=>el.classList.remove('selected'));
+  const el=document.getElementById(`copt-${id}`);
+  if(el){el.classList.add('selected');}
+  const btn=document.getElementById('cardio-confirm');
+  if(btn){btn.classList.add('ready');}
+}
+function confirmCardio(dateStr){
+  if(!selectedCardio){showToast('Escolha uma modalidade primeiro!');return;}
+  markCardio(dateStr,selectedCardio);
+  selectedCardio=null;
+  buildCardioPanel(dateStr);
+  buildWeekStrip();
+  showToast('🔥 Cardio registrado! Ótimo trabalho.');
+}
+function resetCardio(dateStr){
+  const d=getDay(dateStr);delete d.cardio;setDay(dateStr,d);
+  selectedCardio=null;
+  buildCardioPanel(dateStr);
+  buildWeekStrip();
+}
+
+// ─── FINISH TREINO ──────────────────────────────────────────────────
+function finishTreino(treino){
+  const dateStr=todayKey();
+  const{total,done}=countTreino(treino,dateStr);
+  if(done<total){showToast(`Faltam ${total-done} exercícios!`);return;}
+  markTreino(dateStr,treino);
+  buildWeekStrip();
+  const msgs={a:'Peito, ombros e tríceps ativados. Descanse bem.',b:'Costas e pernas trabalhadas. Treino mais importante para o metabolismo.',c:'Full body concluído. Queimará calorias por horas ainda.'};
+  document.getElementById('overlay-title').innerHTML=`TREINO<br>${treino.toUpperCase()} FEITO`;
+  document.getElementById('overlay-msg').textContent=msgs[treino];
+  document.getElementById('overlay').classList.add('show');
+}
+function closeOverlay(){document.getElementById('overlay').classList.remove('show');}
+
+// ─── WEEK STRIP ─────────────────────────────────────────────────────
+function buildWeekStrip(){
+  const strip=document.getElementById('week-strip');strip.innerHTML='';
+  const today=new Date();const dow=today.getDay();
+  const days=['DOM','SEG','TER','QUA','QUI','SEX','SÁB'];
+  for(let i=0;i<7;i++){
+    const d=new Date(today);d.setDate(today.getDate()-dow+i);
+    const dStr=d.toDateString();const dayIdx=d.getDay();
+    const treino=SCHEDULE[dayIdx];const isToday=(dayIdx===dow);
+    const dayData=getDay(dStr);
+    const doneTreino=dayData.treino;const doneCardio=dayData.cardio;const doneBT=dayData.bt;
+    const cell=document.createElement('div');
+    cell.className=`day-cell${isToday?' today':''}${(treino||true)?' clickable':''}`;
+    let dotClass='rest';let dotContent='·';
+    if(treino){
+      if(doneTreino===treino){dotClass='done-t';dotContent='✓';}
+      else{dotClass=`t${treino}`;dotContent=treino.toUpperCase();}
+    } else {
+      if(doneCardio){dotClass='cardio-done';dotContent='♥';}
+      else{dotClass='rest';dotContent='·';}
+    }
+    const pips=[];
+    if(doneTreino||doneCardio)pips.push(`<div class="pip ${doneTreino?'pip-treino':'pip-cardio'}"></div>`);
+    if(doneBT)pips.push(`<div class="pip pip-bt"></div>`);
+    cell.innerHTML=`<div class="dlabel">${days[dayIdx]}</div><div class="dbadge ${dotClass}">${dotContent}</div><div class="day-pips">${pips.join('')}</div>`;
+    cell.addEventListener('click',()=>{
+      if(treino){
+        const tabMap={a:0,b:1,c:2};
+        switchTab(treino,document.querySelectorAll('.tab-btn')[tabMap[treino]]);
+      } else {
+        switchTab('cardio',document.querySelectorAll('.tab-btn')[3]);
+      }
+    });
+    strip.appendChild(cell);
+  }
+  const startOfYear=new Date(today.getFullYear(),0,1);
+  const weekNum=Math.ceil(((today-startOfYear)/86400000+startOfYear.getDay()+1)/7);
+  document.getElementById('week-num').textContent=String(weekNum).padStart(2,'0');
+}
+
+// ─── STATS ──────────────────────────────────────────────────────────
+function computeStats(){
+  let treinos=0,cardios=0,bt=0;
+  const cardioCount={escada:0,eliptico:0,esteira:0};
+  const trainCount={a:0,b:0,c:0};
+  Object.values(state).forEach(d=>{
+    if(d.treino){treinos++;trainCount[d.treino]=(trainCount[d.treino]||0)+1;}
+    if(d.cardio){cardios++;cardioCount[d.cardio]=(cardioCount[d.cardio]||0)+1;}
+    if(d.bt)bt++;
+  });
+  let streak=0;const today=new Date();
+  for(let i=0;i<365;i++){
+    const d=new Date(today);d.setDate(today.getDate()-i);
+    const dd=getDay(d.toDateString());
+    if(dd.treino||dd.cardio||dd.bt)streak++;else if(i>0)break;
+  }
+  return{treinos,cardios,bt,streak,cardioCount,trainCount};
+}
+
+let chartActivity=null,chartTypes=null,chartCardio=null;
+function buildStats(){
+  const s=computeStats();
+  document.getElementById('gs-treinos').textContent=s.treinos;
+  document.getElementById('gs-cardios').textContent=s.cardios;
+  document.getElementById('gs-bt').textContent=s.bt;
+  document.getElementById('gs-streak').textContent=s.streak;
+
+  // Last 28 days activity chart
+  const labels=[],tData=[],cData=[],btData=[];
+  for(let i=27;i>=0;i--){
+    const d=new Date();d.setDate(d.getDate()-i);
+    const dStr=d.toDateString();const dd=getDay(dStr);
+    labels.push(d.getDate()+'/'+(d.getMonth()+1));
+    tData.push(dd.treino?1:0);
+    cData.push(dd.cardio?1:0);
+    btData.push(dd.bt?1:0);
+  }
+
+  const cfg={responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>ctx.raw?'Sim':'Não'}}},scales:{x:{ticks:{color:'#4a4845',font:{family:"'DM Mono',monospace",size:9},maxTicksLimit:10},grid:{color:'rgba(255,255,255,0.04)'}},y:{display:false,min:0,max:1.2}}};
+
+  if(chartActivity)chartActivity.destroy();
+  chartActivity=new Chart(document.getElementById('chart-activity'),{
+    type:'bar',
+    data:{labels,datasets:[
+      {label:'Treino',data:tData,backgroundColor:'rgba(200,245,66,0.7)',borderRadius:3,barPercentage:.4},
+      {label:'Cardio',data:cData,backgroundColor:'rgba(245,166,35,0.6)',borderRadius:3,barPercentage:.4},
+      {label:'Beach Tennis',data:btData,backgroundColor:'rgba(255,107,157,0.6)',borderRadius:3,barPercentage:.4}
+    ]},
+    options:{...cfg,scales:{x:{...cfg.scales.x},y:{display:false,min:0,max:1.5},}}
+  });
+
+  if(chartTypes)chartTypes.destroy();
+  chartTypes=new Chart(document.getElementById('chart-types'),{
+    type:'doughnut',
+    data:{labels:['Treino A','Treino B','Treino C'],
+      datasets:[{data:[s.trainCount.a||0,s.trainCount.b||0,s.trainCount.c||0],
+        backgroundColor:['rgba(200,245,66,0.8)','rgba(245,166,35,0.8)','rgba(66,212,245,0.8)'],
+        borderColor:'#0a0a0b',borderWidth:2,hoverOffset:4}]},
+    options:{responsive:true,maintainAspectRatio:false,cutout:'65%',plugins:{legend:{labels:{color:'#6b6965',font:{family:"'DM Mono',monospace",size:10},padding:16}}}}
+  });
+
+  if(chartCardio)chartCardio.destroy();
+  chartCardio=new Chart(document.getElementById('chart-cardio'),{
+    type:'doughnut',
+    data:{labels:['Escada','Elíptico','Esteira'],
+      datasets:[{data:[s.cardioCount.escada||0,s.cardioCount.eliptico||0,s.cardioCount.esteira||0],
+        backgroundColor:['rgba(245,166,35,0.85)','rgba(66,212,245,0.75)','rgba(180,120,255,0.75)'],
+        borderColor:'#0a0a0b',borderWidth:2,hoverOffset:4}]},
+    options:{responsive:true,maintainAspectRatio:false,cutout:'65%',plugins:{legend:{labels:{color:'#6b6965',font:{family:"'DM Mono',monospace",size:10},padding:16}}}}
+  });
+
+  // Heatmap — last 56 days
+  const hm=document.getElementById('heatmap');hm.innerHTML='';
+  for(let i=55;i>=0;i--){
+    const d=new Date();d.setDate(d.getDate()-i);
+    const dd=getDay(d.toDateString());
+    let score=0;
+    if(dd.treino||dd.cardio)score++;if(dd.bt)score++;if(dd.treino&&dd.bt)score++;
+    const cls=score===0?'s0':score===1?'s1':score===2?'s2':'s3';
+    const cell=document.createElement('div');
+    cell.className=`streak-day ${cls}`;
+    cell.title=`${d.getDate()}/${d.getMonth()+1}`;
+    hm.appendChild(cell);
+  }
+}
+
+// ─── TAB / TOAST / UTIL ─────────────────────────────────────────────
+function switchTab(tab,el){
+  document.querySelectorAll('.panel').forEach(p=>p.classList.remove('on'));
+  document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('on'));
+  document.getElementById(`panel-${tab}`).classList.add('on');
+  el.classList.add('on');
+  if(tab==='stats')buildStats();
+  if(tab==='cardio')buildCardioPanel(todayKey());
+}
+
+function showToast(msg){
+  const t=document.getElementById('toast');t.textContent=msg;t.classList.add('show');
+  clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove('show'),2200);
+}
+
+function resetAll(){
+  if(!confirm('Limpar todos os dados? Isso não pode ser desfeito.'))return;
+  localStorage.removeItem('ht_state');state={};
+  location.reload();
+}
+
+// ─── INIT ────────────────────────────────────────────────────────────
+const dateStr=todayKey();
+
+buildList('a','warm','list-a-warm',dateStr);
+buildList('a','chest','list-a-chest',dateStr);
+buildList('a','shoulder','list-a-shoulder',dateStr);
+buildList('a','tri','list-a-tri',dateStr);
+buildList('a','cool','list-a-cool',dateStr);
+buildBTBlock('bt-block-a',dateStr);
+
+buildList('b','warm','list-b-warm',dateStr);
+buildList('b','pull','list-b-pull',dateStr);
+buildList('b','legs','list-b-legs',dateStr);
+buildList('b','cool','list-b-cool',dateStr);
+buildBTBlock('bt-block-b',dateStr);
+
+buildList('c','warm','list-c-warm',dateStr);
+buildList('c','circ1','list-c-circ1',dateStr);
+buildList('c','circ2','list-c-circ2',dateStr);
+buildList('c','final','list-c-final',dateStr);
+buildList('c','cool','list-c-cool',dateStr);
+buildBTBlock('bt-block-c',dateStr);
+
+buildCardioPanel(dateStr);
+
+updateProgress('a',dateStr);
+updateProgress('b',dateStr);
+updateProgress('c',dateStr);
+buildWeekStrip();
+</script>
+</body>
+</html>
